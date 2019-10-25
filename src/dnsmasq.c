@@ -639,6 +639,8 @@ static void sig_handler(int sig) {
         else if (sig == SIGUSR2) event = EVENT_REOPEN;
         else return;
 
+        if (sig == SIGTERM && daemon) daemon->terminate = 1;
+
         send_event(pipewrite, event, 0);
         errno = errsave;
     }

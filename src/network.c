@@ -458,6 +458,8 @@ void create_bound_listener(struct listener **listeners, struct irec *iface)
       if (iface->addr.sa.sa_family == AF_INET6 && (errno == ENODEV || errno == EADDRNOTAVAIL) &&
           dad_count++ < DAD_WAIT)
       {
+        if (daemon->terminate) return;
+
         sleep(1);
         continue;
       }

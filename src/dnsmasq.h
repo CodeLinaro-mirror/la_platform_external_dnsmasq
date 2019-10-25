@@ -644,6 +644,9 @@ extern struct daemon {
   FILE *lease_stream;
   struct dhcp_bridge *bridges;
 
+  /* dnsmasq global state */
+  int terminate;
+
 } *daemon;
 
 /* cache.c */
