@@ -951,10 +951,26 @@ static void check_dns_listeners(fd_set* set, time_t now) {
             else {
                 unsigned char* buff;
                 struct server* s;
+                struct listener* l;
                 int flags;
                 struct in_addr dst_addr_4;
 
                 dst_addr_4.s_addr = 0;
+
+#ifndef NO_FORK
+                /* Close inherited listening sockets in the child process.
+                   These are not needed here and holding them prevents the
+                   parent from re-binding if an interface is removed and
+                   re-added (the child's copy causes EADDRINUSE). */
+                if (!(daemon->options & OPT_DEBUG)) {
+                    for (l = daemon->listeners; l; l = l->next) {
+                        if (l->fd != -1)
+                            close(l->fd);
+                        if (l->tcpfd != -1)
+                            close(l->tcpfd);
+                    }
+                }
+#endif
 
                 /* Arrange for SIGALARM after CHILD_LIFETIME seconds to
                terminate the process. */
