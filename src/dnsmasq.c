@@ -801,22 +801,46 @@ static int set_android_listeners(fd_set* set, int* maxfdp) {
 }
 
 static int check_android_listeners(fd_set* set) {
+    static char buffer[1024];
+    static int leftover = 0;
     int retcode = 0;
     if (FD_ISSET(STDIN_FILENO, set)) {
-        char buffer[1024];
         int rc;
         int consumed = 0;
 
-        if ((rc = read(STDIN_FILENO, buffer, sizeof(buffer) - 1)) < 0) {
+        if (leftover >= (int)sizeof(buffer) - 1) {
+            my_syslog(LOG_ERR,
+                      _("Cmd too large for buffer (%d bytes), discarding"),
+                      leftover);
+            leftover = 0;
+        }
+
+        if ((rc = read(STDIN_FILENO, buffer + leftover,
+                       sizeof(buffer) - 1 - leftover)) < 0) {
             my_syslog(LOG_ERR, _("Error reading from stdin (%s)"), strerror(errno));
             return -1;
+        } else if (rc == 0) {
+            leftover = 0;
+            return 0;
         }
+        rc += leftover;
+        leftover = 0;
         buffer[rc] = '\0';
         while (consumed < rc) {
             char* cmd;
             char* current_cmd = &buffer[consumed];
             char* params = current_cmd;
             int len = strlen(current_cmd);
+
+            // strlen reached buffer[rc] (the sentinel '\0' we placed after
+            // read data), meaning this message's own '\0' terminator was not
+            // read in -- the message is truncated at the read boundary.
+            // Save it for the next read to reassemble.
+            if (consumed + len >= rc) {
+                leftover = rc - consumed;
+                memmove(buffer, current_cmd, leftover);
+                break;
+            }
 
             cmd = strsep(&params, "|");
             if (!strcmp(cmd, "update_dns")) {
